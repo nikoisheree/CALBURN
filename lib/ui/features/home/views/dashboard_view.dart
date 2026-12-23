@@ -105,7 +105,6 @@ class _DashboardViewState extends State<DashboardView>
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              key: widget.streakKey,
               mainAxisSize: MainAxisSize.min,
               children: [
                 Flexible(
@@ -116,10 +115,11 @@ class _DashboardViewState extends State<DashboardView>
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                if (streakDays > 0) ...[
-                  const SizedBox(width: 8),
-                  _StreakBadge(days: streakDays),
-                ],
+                const SizedBox(width: 8),
+                _StreakBadge(
+                  key: widget.streakKey,
+                  days: streakDays,
+                ),
               ],
             ),
             if (viewModel.profile != null)
@@ -416,7 +416,7 @@ class _DashboardViewState extends State<DashboardView>
 }
 
 class _StreakBadge extends StatefulWidget {
-  const _StreakBadge({required this.days});
+  const _StreakBadge({super.key, required this.days});
 
   final int days;
 

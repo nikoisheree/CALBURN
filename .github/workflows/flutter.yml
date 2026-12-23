@@ -37,6 +37,11 @@ jobs:
             flutter create . --project-name calorie_track --platforms=android,ios
             rm -f test/widget_test.dart
           fi
+          sed -i 's/android:label="[^"]*"/android:label="CALBURN"/g' android/app/src/main/AndroidManifest.xml
+          if [ -f "ios/Runner/Info.plist" ]; then
+            sed -i 's|<string>calorie_track</string>|<string>CALBURN</string>|g' ios/Runner/Info.plist
+            sed -i 's|<string>Calorie Track</string>|<string>CALBURN</string>|g' ios/Runner/Info.plist
+          fi
 
       - name: Install dependencies
         run: flutter pub get
