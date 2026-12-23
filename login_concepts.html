@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CalBurn — Spark Ignition Setup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --primary: #F97316;
+    --primary-dark: #EA580C;
+    --primary-soft: rgba(249, 115, 22, 0.16);
+    --hero-grad: linear-gradient(160deg, #090D16 0%, #111827 55%, #1E293B 100%);
+    --glow-color: rgba(249, 115, 22, 0.35);
+    --page-bg: radial-gradient(circle at top left, #1e293b 0%, #0f172a 55%, #090d16 100%);
+    --bg: #F6F5F4;
+    --surface: #FFFFFF;
+    --border: #E7E5E4;
+    --text: #111827;
+    --muted: #6B7280;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--page-bg);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px 16px 32px;
+    gap: 18px;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .ctrl-btn {
+    border: 1px solid rgba(255,255,255,0.18);
+    background: rgba(255,255,255,0.08);
+    color: #fff;
+    padding: 9px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    transition: all 0.18s ease;
+  }
+  .ctrl-btn:hover { background: rgba(255,255,255,0.16); }
+  .ctrl-btn.primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    box-shadow: 0 6px 18px rgba(249, 115, 22, 0.35);
+  }
+  .ctrl-btn.primary:hover { background: var(--primary-dark); }
+
+  /* Phone Frame */
+  .phone {
+    width: 375px;
+    height: 750px;
+    max-height: calc(100vh - 100px);
+    border-radius: 44px;
+    border: 10px solid #18181b;
+    background: #090D16;
+    box-shadow: 0 30px 75px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255,255,255,0.06);
+    overflow: hidden;
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .status-bar {
+    height: 28px;
+    padding: 0 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    font-weight: 700;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    color: #fff;
+  }
+  .notch {
+    width: 108px;
+    height: 18px;
+    background: #18181b;
+    border-radius: 0 0 13px 13px;
+    position: absolute;
+    left: 50%;
+    top: 0;
+    transform: translateX(-50%);
+  }
+
+  .hero-bg {
+    position: absolute;
+    inset: 0;
+    background: var(--hero-grad);
+    cursor: pointer;
+  }
+
+  .glow {
+    position: absolute;
+    width: 260px;
+    height: 260px;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--glow-color) 0%, rgba(249,115,22,0) 70%);
+    left: 50%;
+    top: 46%;
+    transform: translate(-50%, -50%) scale(0.8);
+    transition: opacity 0.6s ease, transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+  }
+  .phone.stage-auth .glow {
+    opacity: 0.45;
+    top: 150px;
+    transform: translate(-50%, -50%) scale(0.95);
+  }
+
+  .hero-brand {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 46%;
+    transform: translateY(-50%) scale(1.14);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    color: #fff;
+    z-index: 10;
+    transition:
+      top 0.8s cubic-bezier(0.22, 1, 0.36, 1),
+      transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+  }
+  .phone.stage-auth .hero-brand {
+    top: 168px;
+    transform: translateY(-50%) scale(0.88);
+  }
+
+  .logo-wrap {
+    width: 84px;
+    height: 84px;
+    margin-bottom: 12px;
+  }
+
+  @keyframes drawRing {
+    0% { stroke-dashoffset: 188.5; opacity: 0.4; }
+    15% { opacity: 1; }
+    100% { stroke-dashoffset: 0; opacity: 1; }
+  }
+  @keyframes sparkOrbit {
+    0% { transform: rotate(0deg); opacity: 0; }
+    8% { opacity: 1; }
+    95% { opacity: 1; }
+    100% { transform: rotate(360deg); opacity: 0; }
+  }
+  @keyframes sparkDrop {
+    0% { transform: translateY(0) scale(1); opacity: 0; }
+    12% { opacity: 1; transform: translateY(2px) scale(1.15, 1.4); }
+    85% { opacity: 1; transform: translateY(38px) scale(0.9, 1.65); }
+    100% { opacity: 0; transform: translateY(42px) scale(2.2, 0.5); }
+  }
+  @keyframes igniteFlash {
+    0% { transform: scale(0); opacity: 0; }
+    30% { transform: scale(1.25); opacity: 1; }
+    100% { transform: scale(2.2); opacity: 0; }
+  }
+  @keyframes igniteStar {
+    0% { transform: scale(0) rotate(0deg); opacity: 0; }
+    28% { transform: scale(1.2) rotate(12deg); opacity: 1; }
+    100% { transform: scale(0.2) rotate(35deg); opacity: 0; }
+  }
+  @keyframes flameIgnite {
+    0% { transform: scale(0.05, 0.05); opacity: 0; filter: brightness(2.2) drop-shadow(0 0 18px rgba(254, 240, 138, 0.95)); }
+    45% { transform: scale(1.14, 1.22); opacity: 1; filter: brightness(1.45) drop-shadow(0 0 14px rgba(251, 191, 36, 0.8)); }
+    72% { transform: scale(0.94, 0.96); opacity: 1; filter: brightness(1.08) drop-shadow(0 0 8px rgba(251, 191, 36, 0.45)); }
+    100% { transform: scale(1, 1); opacity: 1; filter: brightness(1) drop-shadow(0 0 4px rgba(255, 255, 255, 0.25)); }
+  }
+  @keyframes flameFlicker {
+    0%, 100% { transform: scaleY(1) skewX(0deg); }
+    35% { transform: scaleY(1.07) skewX(-2.2deg); }
+    70% { transform: scaleY(0.95) skewX(2deg); }
+  }
+  @keyframes emberBurst1 {
+    0% { transform: translate(0, 0) scale(0.6); opacity: 0; }
+    18% { opacity: 1; }
+    100% { transform: translate(-15px, -22px) scale(0.2); opacity: 0; }
+  }
+  @keyframes emberBurst2 {
+    0% { transform: translate(0, 0) scale(0.6); opacity: 0; }
+    18% { opacity: 1; }
+    100% { transform: translate(16px, -20px) scale(0.2); opacity: 0; }
+  }
+  @keyframes emberBurst3 {
+    0% { transform: translate(0, 0) scale(0.5); opacity: 0; }
+    18% { opacity: 1; }
+    100% { transform: translate(2px, -28px) scale(0.15); opacity: 0; }
+  }
+  @keyframes haloPulse {
+    0% { transform: scale(0.95); opacity: 0; }
+    25% { opacity: 0.75; }
+    100% { transform: scale(1.42); opacity: 0; }
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pulseHint {
+    0%, 100% { opacity: 0.55; }
+    50% { opacity: 0.95; }
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-7px); }
+    40% { transform: translateX(7px); }
+    60% { transform: translateX(-5px); }
+    80% { transform: translateX(5px); }
+  }
+
+  .ring-path { stroke-dasharray: 188.5; stroke-dashoffset: 188.5; }
+  .animate-intro .ring-path { animation: drawRing 0.92s cubic-bezier(0.22, 1, 0.36, 1) 0.1s forwards; }
+  .spark-orbit { transform-origin: 36px 36px; opacity: 0; }
+  .animate-intro .spark-orbit { animation: sparkOrbit 0.92s cubic-bezier(0.22, 1, 0.36, 1) 0.1s forwards; }
+  .spark-drop { transform-origin: 36px 6px; opacity: 0; }
+  .animate-intro .spark-drop { animation: sparkDrop 0.24s cubic-bezier(0.45, 0, 0.9, 0.5) 0.98s forwards; }
+  .ignite-flash { transform-origin: 36px 46px; opacity: 0; }
+  .animate-intro .ignite-flash { animation: igniteFlash 0.42s ease-out 1.19s forwards; }
+  .ignite-star { transform-origin: 36px 46px; opacity: 0; }
+  .animate-intro .ignite-star { animation: igniteStar 0.42s ease-out 1.18s forwards; }
+  .halo-ring { transform-origin: 36px 36px; opacity: 0; }
+  .animate-intro .halo-ring { animation: haloPulse 0.7s ease-out 1.2s forwards; }
+  .flame-ignite { transform-origin: 36px 48px; opacity: 0; }
+  .animate-intro .flame-ignite { animation: flameIgnite 0.52s cubic-bezier(0.18, 0.9, 0.32, 1.2) 1.2s forwards; }
+  .flame-inner { transform-origin: 36px 46px; opacity: 0; }
+  .animate-intro .flame-inner { animation: fadeUp 0.28s ease 1.32s forwards, flameFlicker 1.15s ease-in-out 1.5s infinite; }
+  .ember { opacity: 0; }
+  .animate-intro .ember-1 { animation: emberBurst1 0.65s ease-out 1.22s forwards; }
+  .animate-intro .ember-2 { animation: emberBurst2 0.62s ease-out 1.24s forwards; }
+  .animate-intro .ember-3 { animation: emberBurst3 0.7s ease-out 1.25s forwards; }
+
+  .brand-title {
+    margin: 0;
+    font-family: 'Sora', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 34px;
+    font-weight: 800;
+    letter-spacing: -1.1px;
+    line-height: 1.05;
+    opacity: 0;
+  }
+  .animate-intro .brand-title { animation: fadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) 1.48s forwards; }
+  .brand-tag {
+    margin: 6px 0 0;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    opacity: 0;
+  }
+  .animate-intro .brand-tag { animation: fadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) 1.66s forwards; }
+  .brand-credit {
+    margin: 5px 0 0;
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.4px;
+    color: rgba(255, 255, 255, 0.55);
+    opacity: 0;
+  }
+  .animate-intro .brand-credit { animation: fadeUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) 1.82s forwards; }
+
+  .skip-hint {
+    position: absolute;
+    bottom: 34px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: rgba(255,255,255,0.72);
+    z-index: 8;
+    animation: pulseHint 1.8s ease-in-out infinite;
+    transition: opacity 0.3s ease;
+    pointer-events: none;
+  }
+  .phone.stage-auth .skip-hint { opacity: 0; }
+
+  /* Minimal Offline Setup Sheet */
+  .auth-sheet {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: #fff;
+    border-radius: 32px 32px 0 0;
+    padding: 28px 22px 34px;
+    box-shadow: 0 -16px 44px rgba(0, 0, 0, 0.32);
+    transform: translateY(105%);
+    opacity: 0.5;
+    transition:
+      transform 0.72s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.45s ease;
+    z-index: 12;
+  }
+  .phone.stage-auth .auth-sheet {
+    transform: translateY(0);
+    opacity: 1;
+  }
+
+  .sheet-item {
+    opacity: 0;
+    transform: translateY(14px);
+    transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .phone.stage-auth .sheet-item { opacity: 1; transform: translateY(0); }
+  .phone.stage-auth .si-1 { transition-delay: 0.22s; }
+  .phone.stage-auth .si-2 { transition-delay: 0.30s; }
+  .phone.stage-auth .si-3 { transition-delay: 0.38s; }
+  .phone.stage-auth .si-4 { transition-delay: 0.46s; }
+
+  .sheet-title {
+    margin: 0 0 4px;
+    font-family: 'Sora', sans-serif;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    color: var(--text);
+  }
+  .sheet-sub {
+    margin: 0 0 22px;
+    font-size: 13.5px;
+    color: var(--muted);
+  }
+
+  .input-group { margin-bottom: 16px; }
+  .label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .input-group label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .age-pill {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--primary-dark);
+    background: var(--primary-soft);
+    padding: 2px 8px;
+    border-radius: 999px;
+    opacity: 0;
+    transform: scale(0.9);
+    transition: all 0.2s ease;
+  }
+  .age-pill.show { opacity: 1; transform: scale(1); }
+
+  .input-group input {
+    width: 100%;
+    border: 1.5px solid var(--border);
+    background: var(--bg);
+    border-radius: 14px;
+    padding: 13px 15px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .input-group input:focus {
+    border-color: var(--primary);
+    background: #fff;
+  }
+  .input-group input::placeholder {
+    color: #9CA3AF;
+    font-weight: 500;
+  }
+
+  .submit-btn {
+    width: 100%;
+    height: 52px;
+    border: none;
+    border-radius: 15px;
+    background: var(--primary);
+    color: #fff;
+    font-size: 15.5px;
+    font-weight: 700;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 10px;
+    box-shadow: 0 10px 22px rgba(249, 115, 22, 0.32);
+    transition: background 0.15s, transform 0.1s;
+  }
+  .submit-btn:hover { background: var(--primary-dark); }
+  .submit-btn:active { transform: scale(0.98); }
+  .submit-btn.done { background: #111827; box-shadow: none; }
+  .submit-btn.shake { animation: shake 0.36s ease; }
+
+  .spinner {
+    width: 18px;
+    height: 18px;
+    border: 2.5px solid rgba(255,255,255,0.35);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+
+  .toast {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 18px;
+    background: #111827;
+    color: #fff;
+    padding: 11px 14px;
+    border-radius: 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-align: center;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: all 0.2s ease;
+    z-index: 30;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  /* CANVAS FIRE & SPARKS BURN TRANSITION */
+  .burn-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 40;
+    pointer-events: none;
+    display: none;
+  }
+  .burn-canvas.active { display: block; }
+
+  /* Main App Page (revealed after flame burn) */
+  .main-page {
+    position: absolute;
+    inset: 0;
+    background: var(--hero-grad);
+    color: #fff;
+    padding: 44px 18px 24px;
+    z-index: 25;
+    display: none;
+    flex-direction: column;
+    gap: 14px;
+    overflow-y: auto;
+  }
+  .main-page.visible {
+    display: flex;
+    animation: fadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  .mp-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .mp-hi {
+    font-family: 'Sora', sans-serif;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.4px;
+  }
+  .mp-sub { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+  .mp-badge {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: rgba(249,115,22,0.18);
+    border: 1px solid rgba(251,146,60,0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+  }
+  .mp-card {
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 22px;
+    padding: 18px;
+  }
+  .mp-ring-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .mp-stat { text-align: center; flex: 1; }
+  .mp-stat .l { font-size: 11px; color: #94a3b8; font-weight: 600; }
+  .mp-stat .v { font-size: 19px; font-weight: 800; margin-top: 3px; }
+  .mp-macros {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .mp-m .ml { font-size: 11px; color: #94a3b8; margin-bottom: 5px; font-weight: 600; }
+  .mp-bar { height: 7px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; }
+  .mp-bar > div { height: 100%; border-radius: 99px; }
+  .mp-mv { font-size: 11px; font-weight: 700; margin-top: 5px; }
+  .mp-quick-title { font-size: 13px; font-weight: 700; color: #cbd5e1; margin: 2px 2px -4px; }
+  .mp-meal {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 16px;
+    padding: 12px 14px;
+  }
+  .mp-meal-name { font-weight: 700; font-size: 14px; }
+  .mp-meal-sub { font-size: 11.5px; color: #94a3b8; }
+  .mp-plus {
+    margin-left: auto;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    background: rgba(249,115,22,0.2);
+    color: #fb923c;
+    font-weight: 800;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .mp-reset-link {
+    margin-top: auto;
+    border: 1px solid rgba(255,255,255,0.16);
+    background: rgba(255,255,255,0.06);
+    color: #e2e8f0;
+    padding: 11px;
+    border-radius: 13px;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .mp-reset-link:hover { background: rgba(255,255,255,0.12); }
+</style>
+</head>
+<body>
+
+<div class="controls">
+  <button class="ctrl-btn primary" id="replayBtn">↻ Replay Intro</button>
+</div>
+
+<div class="phone animate-intro" id="phone">
+  <div class="status-bar">
+    <span>14:37</span>
+    <div class="notch"></div>
+    <span>5G 100%</span>
+  </div>
+
+  <div class="hero-bg" id="heroBg" title="Tap to skip intro"></div>
+  <div class="glow"></div>
+
+  <div class="hero-brand">
+    <div class="logo-wrap">
+      <svg id="logoSvg" width="84" height="84" viewBox="0 0 72 72" style="overflow:visible;">
+        <defs>
+          <linearGradient id="fireGrad" x1="0" y1="1" x2="0" y2="0">
+            <stop offset="0%" stop-color="#F59E0B" />
+            <stop offset="52%" stop-color="#FDE047" />
+            <stop offset="100%" stop-color="#FFFFFF" />
+          </linearGradient>
+        </defs>
+
+        <circle class="halo-ring" cx="36" cy="36" r="30" fill="none" stroke="rgba(251,146,60,0.8)" stroke-width="3"/>
+        <circle cx="36" cy="36" r="30" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="6.5"/>
+        <circle class="ring-path" cx="36" cy="36" r="30" fill="none" stroke="#FB923C" stroke-width="6.5"
+          stroke-linecap="round" transform="rotate(-90 36 36)"/>
+
+        <g class="spark-orbit">
+          <circle cx="36" cy="6" r="4.2" fill="#FDE047"/>
+        </g>
+
+        <circle class="spark-drop" cx="36" cy="6" r="3.4" fill="#FFFFFF"/>
+        <circle class="ignite-flash" cx="36" cy="46" r="10" fill="rgba(254, 240, 138, 0.85)"/>
+        <path class="ignite-star" d="M36 34 L38.5 43.5 L48 46 L38.5 48.5 L36 58 L33.5 48.5 L24 46 L33.5 43.5 Z" fill="#FFFFFF"/>
+
+        <g class="flame-ignite">
+          <path d="M36 20c4.8 6.8 10.5 11.2 10.5 18a10.5 10.5 0 1 1-21 0c0-3.4 2.2-6.8 4.4-10.2 0.2 3.2 2.2 4.6 3.4 4.6 0-4.6 1.2-9 2.7-12.4Z"
+            fill="url(#fireGrad)"/>
+          <path class="flame-inner" d="M36 31c2.4 3.4 4.8 5.6 4.8 8.8a4.8 4.8 0 1 1-9.6 0c0-2.6 2-5.4 4.8-8.8Z"
+            fill="#FFFFFF" opacity="0.92"/>
+        </g>
+
+        <circle class="ember ember-1" cx="34" cy="44" r="2.2" fill="#FEF08A"/>
+        <circle class="ember ember-2" cx="38" cy="44" r="2" fill="#FDE047"/>
+        <circle class="ember ember-3" cx="36" cy="42" r="1.8" fill="#FFFFFF"/>
+      </svg>
+    </div>
+    <h1 class="brand-title">CalBurn</h1>
+    <p class="brand-tag">Own your Burn.</p>
+    <p class="brand-credit">created by niko</p>
+  </div>
+
+  <div class="skip-hint">Tap anywhere to continue</div>
+
+  <!-- Clean Offline Sign Up Sheet: ONLY Name & DOB (DD/MM/YY) -->
+  <div class="auth-sheet">
+    <div class="sheet-item si-1">
+      <h2 class="sheet-title">Let's set you up</h2>
+      <p class="sheet-sub">Saved offline on your device. No account needed.</p>
+    </div>
+
+    <div class="input-group sheet-item si-2">
+      <div class="label-row">
+        <label for="nameInput">Name</label>
+      </div>
+      <input id="nameInput" type="text" placeholder="Enter your name" autocomplete="given-name" />
+    </div>
+
+    <div class="input-group sheet-item si-3">
+      <div class="label-row">
+        <label for="dobInput">Age (DD/MM/YYYY)</label>
+        <span class="age-pill" id="agePill"></span>
+      </div>
+      <input id="dobInput" type="text" inputmode="numeric" maxlength="10" placeholder="DD/MM/YYYY" />
+    </div>
+
+    <button class="submit-btn sheet-item si-4" id="submitBtn">Get Started</button>
+  </div>
+
+  <!-- Main CalBurn Page (revealed after flame burn transition) -->
+  <div class="main-page" id="mainPage">
+    <div class="mp-head">
+      <div>
+        <div class="mp-hi" id="mpGreeting">Hey, Alex!</div>
+        <div class="mp-sub" id="mpSub">Today • 2,000 kcal goal</div>
+      </div>
+      <div class="mp-badge">🔥</div>
+    </div>
+
+    <div class="mp-card">
+      <div class="mp-ring-row">
+        <div class="mp-stat"><div class="l">Goal</div><div class="v">2,000</div></div>
+        <div style="position:relative;width:116px;height:116px;">
+          <svg viewBox="0 0 120 120" style="width:100%;height:100%;transform:rotate(-90deg);">
+            <circle cx="60" cy="60" r="48" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="11"/>
+            <circle cx="60" cy="60" r="48" fill="none" stroke="#F97316" stroke-width="11" stroke-linecap="round" stroke-dasharray="301.6" stroke-dashoffset="301.6"/>
+          </svg>
+          <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+            <div style="font-size:22px;font-weight:800;">2,000</div>
+            <div style="font-size:10px;color:#94a3b8;font-weight:600;">kcal left</div>
+          </div>
+        </div>
+        <div class="mp-stat"><div class="l">Eaten</div><div class="v">0</div></div>
+      </div>
+
+      <div class="mp-macros">
+        <div class="mp-m"><div class="ml">Protein</div><div class="mp-bar"><div style="width:0%;background:#EC4899;"></div></div><div class="mp-mv">0 / 140g</div></div>
+        <div class="mp-m"><div class="ml">Carbs</div><div class="mp-bar"><div style="width:0%;background:#F59E0B;"></div></div><div class="mp-mv">0 / 220g</div></div>
+        <div class="mp-m"><div class="ml">Fat</div><div class="mp-bar"><div style="width:0%;background:#0EA5E9;"></div></div><div class="mp-mv">0 / 62g</div></div>
+      </div>
+    </div>
+
+    <div class="mp-quick-title">Today's Meals</div>
+    <div class="mp-meal"><span>☀️</span><div><div class="mp-meal-name">Breakfast</div><div class="mp-meal-sub">0 kcal</div></div><div class="mp-plus">+</div></div>
+    <div class="mp-meal"><span>🥗</span><div><div class="mp-meal-name">Lunch</div><div class="mp-meal-sub">0 kcal</div></div><div class="mp-plus">+</div></div>
+    <div class="mp-meal"><span>🍽️</span><div><div class="mp-meal-name">Dinner</div><div class="mp-meal-sub">0 kcal</div></div><div class="mp-plus">+</div></div>
+    <div class="mp-meal"><span>🍪</span><div><div class="mp-meal-name">Snacks</div><div class="mp-meal-sub">0 kcal</div></div><div class="mp-plus">+</div></div>
+
+    <button class="mp-reset-link" id="mpReplayBtn">↻ Replay Full Intro &amp; Burn Transition</button>
+  </div>
+
+  <!-- Canvas Fire & Sparks Burn Transition -->
+  <canvas class="burn-canvas" id="burnCanvas"></canvas>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script>
+const phone = document.getElementById('phone');
+const nameInput = document.getElementById('nameInput');
+const dobInput = document.getElementById('dobInput');
+const agePill = document.getElementById('agePill');
+const submitBtn = document.getElementById('submitBtn');
+const burnCanvas = document.getElementById('burnCanvas');
+const mainPage = document.getElementById('mainPage');
+
+let introTimer = null;
+let burnRaf = null;
+
+function triggerBurnTransition(name, age) {
+  document.getElementById('mpGreeting').textContent = `Hey, ${name}!`;
+  document.getElementById('mpSub').textContent = `Age ${age} • 2,000 kcal daily goal`;
+
+  const w = phone.clientWidth;
+  const h = phone.clientHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  burnCanvas.width = w * dpr;
+  burnCanvas.height = h * dpr;
+  const ctx = burnCanvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  burnCanvas.classList.add('active');
+
+  // Exact origin of the logo flame in auth stage
+  const ox = w / 2;
+  const oy = 148;
+
+  // Sparks erupting out from the logo flame
+  const sparks = [];
+  const spawnBurst = (cx, cy, count, speedMin, speedMax) => {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const spd = speedMin + Math.random() * (speedMax - speedMin);
+      sparks.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd - 1.5,
+        life: 1,
+        decay: 0.018 + Math.random() * 0.025,
+        size: 1.8 + Math.random() * 3.4,
+        hot: Math.random() > 0.35,
+      });
+    }
+  };
+  spawnBurst(ox, oy, 55, 2.2, 8.8);
+
+  const start = performance.now();
+  const totalMs = 1450;
+  let swapped = false;
+
+  // Organic jagged flame wave radius helper
+  const drawBurnCircle = (cx, cy, baseR, time, fillStyle, spikes) => {
+    ctx.beginPath();
+    const steps = 64;
+    for (let i = 0; i <= steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      const wave =
+        Math.sin(a * spikes + time * 14) * (baseR * 0.08 + 10) +
+        Math.cos(a * (spikes - 3) - time * 19) * (baseR * 0.05 + 6);
+      const r = Math.max(0, baseR + wave);
+      const px = cx + Math.cos(a) * r;
+      const py = cy + Math.sin(a) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = fillStyle;
+    ctx.fill();
+  };
+
+  // Rising jagged flame curtain for reveal phase
+  const drawCurtain = (bottomY, time, color, amp, freq) => {
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(w, 0);
+    ctx.lineTo(w, bottomY);
+    for (let x = w; x >= 0; x -= 10) {
+      const tongue =
+        Math.sin(x * freq + time * 13) * amp +
+        Math.cos(x * freq * 1.9 - time * 18) * (amp * 0.55);
+      ctx.lineTo(x, bottomY + tongue);
+    }
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  };
+
+  cancelAnimationFrame(burnRaf);
+  const frame = (now) => {
+    const elapsed = now - start;
+    const t = Math.min(1, elapsed / totalMs);
+    const sec = elapsed / 1000;
+    ctx.clearRect(0, 0, w, h);
+
+    if (t < 0.52) {
+      // Phase 1: Fire & jagged flamefront erupt straight from the logo flame and engulf the screen
+      const p = t / 0.52;
+      const ease = 1 - Math.pow(1 - p, 2.2);
+      const maxR = Math.hypot(w, h) * 1.05;
+      const r = ease * maxR;
+
+      // Extra sparks crackling along the expanding burn edge
+      if (Math.random() < 0.9) {
+        const a = Math.random() * Math.PI * 2;
+        spawnBurst(ox + Math.cos(a) * r * 0.72, oy + Math.sin(a) * r * 0.72, 2, 1.5, 4.5);
+      }
+
+      // Layered flame wave (dark crimson edge -> bright orange -> golden -> white-hot core)
+      drawBurnCircle(ox, oy, r + 26, sec, '#7c2d12', 11);
+      drawBurnCircle(ox, oy, r + 6, sec + 0.3, '#ea580c', 13);
+      drawBurnCircle(ox, oy, Math.max(0, r - 28), sec + 0.6, '#f97316', 10);
+      drawBurnCircle(ox, oy, Math.max(0, r - 70), sec + 0.9, '#facc15', 9);
+      if (p < 0.8) {
+        drawBurnCircle(ox, oy, Math.max(0, r * 0.48), sec + 1.2, 'rgba(255, 251, 235, 0.9)', 7);
+      }
+    } else {
+      // Swap to Main Page exactly while screen is 100% covered in flames
+      if (!swapped) {
+        swapped = true;
+        mainPage.classList.add('visible');
+        spawnBurst(w / 2, h * 0.55, 36, 2.0, 6.5);
+      }
+
+      // Phase 2: Roaring flame curtain burns off upward to reveal the Main Page
+      const p = (t - 0.52) / 0.48;
+      const ease = Math.pow(p, 1.7);
+      const yBottom = h * (1.12 - ease * 1.38);
+
+      drawCurtain(yBottom + 48, sec, '#7c2d12', 26, 0.032);
+      drawCurtain(yBottom + 24, sec + 0.4, '#ea580c', 30, 0.038);
+      drawCurtain(yBottom, sec + 0.8, '#f97316', 24, 0.044);
+      drawCurtain(yBottom - 36, sec + 1.2, '#facc15', 18, 0.05);
+
+      // Trailing embers rising off the bottom edge of the retreating flames
+      if (yBottom > -20 && Math.random() < 0.85) {
+        sparks.push({
+          x: Math.random() * w,
+          y: yBottom + 16,
+          vx: (Math.random() - 0.5) * 1.8,
+          vy: -(2.2 + Math.random() * 4.2),
+          life: 1,
+          decay: 0.025 + Math.random() * 0.02,
+          size: 2 + Math.random() * 3,
+          hot: Math.random() > 0.3,
+        });
+      }
+    }
+
+    // Draw streaking glowing sparks on top
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i];
+      s.x += s.vx;
+      s.y += s.vy;
+      s.vx *= 0.985;
+      s.vy += 0.06;
+      s.life -= s.decay;
+      if (s.life <= 0) {
+        sparks.splice(i, 1);
+        continue;
+      }
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, s.life);
+      ctx.strokeStyle = s.hot ? '#fef08a' : '#fb923c';
+      ctx.lineWidth = s.size;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);
+      ctx.lineTo(s.x - s.vx * 2.4, s.y - s.vy * 2.4);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (t < 1 || sparks.length > 0) {
+      burnRaf = requestAnimationFrame(frame);
+    } else {
+      ctx.clearRect(0, 0, w, h);
+      burnCanvas.classList.remove('active');
+    }
+  };
+  burnRaf = requestAnimationFrame(frame);
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function showAuthStage() {
+  clearTimeout(introTimer);
+  phone.classList.add('stage-auth');
+}
+
+function playIntro() {
+  clearTimeout(introTimer);
+  cancelAnimationFrame(burnRaf);
+  burnCanvas.classList.remove('active');
+  mainPage.classList.remove('visible');
+  submitBtn.classList.remove('done');
+  submitBtn.textContent = 'Get Started';
+  submitBtn.disabled = false;
+  phone.classList.remove('stage-auth');
+  phone.classList.remove('animate-intro');
+  void phone.offsetWidth;
+  phone.classList.add('animate-intro');
+  introTimer = setTimeout(showAuthStage, 2600);
+}
+
+function computeAgeFromDob(value) {
+  const match = value.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!match) return null;
+  const day = parseInt(match[1], 10);
+  const month = parseInt(match[2], 10);
+  const year = parseInt(match[3], 10);
+  const now = new Date();
+  if (month < 1 || month > 12 || day < 1 || day > 31 || year < 1900 || year > now.getFullYear()) {
+    return null;
+  }
+
+  const dob = new Date(year, month - 1, day);
+  if (dob.getFullYear() !== year || dob.getMonth() !== month - 1 || dob.getDate() !== day) {
+    return null;
+  }
+
+  let age = now.getFullYear() - year;
+  const mDiff = now.getMonth() - (month - 1);
+  if (mDiff < 0 || (mDiff === 0 && now.getDate() < day)) age--;
+  if (age < 5 || age > 120) return null;
+  return age;
+}
+
+// Auto-format DD/MM/YYYY
+dobInput.addEventListener('input', () => {
+  const digits = dobInput.value.replace(/\D/g, '').slice(0, 8);
+  let formatted = digits;
+  if (digits.length > 4) {
+    formatted = `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+  } else if (digits.length > 2) {
+    formatted = `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  }
+  dobInput.value = formatted;
+
+  const age = computeAgeFromDob(formatted);
+  if (age !== null) {
+    agePill.textContent = `${age} yrs old`;
+    agePill.classList.add('show');
+  } else {
+    agePill.classList.remove('show');
+  }
+});
+
+submitBtn.onclick = () => {
+  const name = nameInput.value.trim();
+  const age = computeAgeFromDob(dobInput.value.trim());
+
+  if (!name || age === null) {
+    submitBtn.classList.remove('shake');
+    void submitBtn.offsetWidth;
+    submitBtn.classList.add('shake');
+    showToast(!name ? 'Please enter your name' : 'Enter a valid date (DD/MM/YYYY)');
+    return;
+  }
+
+  submitBtn.innerHTML = `<span class="spinner"></span>`;
+  submitBtn.disabled = true;
+  setTimeout(() => {
+    triggerBurnTransition(name, age);
+  }, 260);
+};
+
+document.getElementById('heroBg').onclick = () => {
+  if (!phone.classList.contains('stage-auth')) showAuthStage();
+};
+document.getElementById('replayBtn').onclick = playIntro;
+document.getElementById('mpReplayBtn').onclick = playIntro;
+
+playIntro();
+</script>
+</body>
+</html>
