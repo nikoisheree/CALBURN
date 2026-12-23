@@ -35,10 +35,14 @@ jobs:
         run: |
           if [ ! -d "android" ]; then
             flutter create . --project-name calorie_track --platforms=android,ios
+            rm -f test/widget_test.dart
           fi
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Generate app launcher icons
+        run: dart run flutter_launcher_icons
 
       - name: Static analysis
         run: flutter analyze --no-fatal-infos

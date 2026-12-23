@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:calorie_track/domain/models/weight_entry.dart';
 import 'package:calorie_track/ui/core/app_theme.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 
 class WeightTrendChart extends StatefulWidget {
   const WeightTrendChart({
@@ -434,8 +434,8 @@ class _WeightTrendPainter extends CustomPainter {
       canvas.drawPath(linePath, glowPaint);
 
       final linePaint = Paint()
-        ..shader = LinearGradient(
-          colors: const [
+        ..shader = const LinearGradient(
+          colors: [
             AppColors.primaryDark,
             AppColors.primary,
             AppColors.emberGold,
